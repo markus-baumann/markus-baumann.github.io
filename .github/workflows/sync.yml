@@ -1,0 +1,40 @@
+name: Sync website
+on:
+  schedule:
+    - cron: '43 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [sync.py, .github/workflows/sync.yml]
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: sync-website
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Refresh the public site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone --quiet --depth 1 --branch main https://github.com/eybmits/eybmits.github.io.git "$RUNNER_TEMP/source"
+          python3 sync.py "$RUNNER_TEMP/source"
+          git add -A -- docs
+          if git diff --cached --quiet; then
+            echo "Website is up to date."
+            exit 0
+          fi
+          revision=$(git -C "$RUNNER_TEMP/source" rev-parse --short HEAD)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Sync website from eybmits/eybmits.github.io@$revision"
+          git push origin HEAD:main
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
