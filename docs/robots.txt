@@ -1,0 +1,5 @@
+
+User-agent: *
+Allow: /
+
+Sitemap: https://markus-baumann.github.io/sitemap-index.xml
