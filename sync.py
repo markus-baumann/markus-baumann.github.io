@@ -9,13 +9,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "docs"
 HOST = "markus-baumann.github.io"
-# Project sites are still hosted under the personal GitHub Pages account.
-OLD_HOST = re.compile(r"eybmits\.github\.io(?!/(?:pomodoro-100x100|qrc-learning-platform|vibe-shuffle|qrc-dataset-profiler|cognitive-decision-tree)(?:/|\b))")
+# Links to this website move to the new address. Project sites stay where they are hosted,
+# under the old account (eybmits.github.io/<project>/): a link whose first path segment is
+# not a top-level file or folder of this website points to a project site and is kept.
+OLD_HOST = re.compile(r"eybmits\.github\.io(?=(/[^/?#\s\"'<>)]*)?)")
 TEXT = {".html", ".xml", ".md", ".txt", ".webmanifest", ".css", ".js", ".json", ".svg"}
 
 
 def publish(source):
     names = subprocess.check_output(["git", "-C", source, "ls-files", "-z"]).decode().split("\0")
+    own = {Path(name).parts[0] for name in names if name}
+
+    def new_address(match):
+        first = (match.group(1) or "/")[1:]
+        return HOST if first == "" or first in own else match.group(0)
+
     with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
         stage = Path(tmp) / "docs"
         for name in filter(None, names):
@@ -30,7 +38,7 @@ def publish(source):
             dest = stage / path
             dest.parent.mkdir(exist_ok=True, parents=True)
             if item.suffix in TEXT:
-                dest.write_text(OLD_HOST.sub(HOST, item.read_text(encoding="utf-8")), encoding="utf-8")
+                dest.write_text(OLD_HOST.sub(new_address, item.read_text(encoding="utf-8")), encoding="utf-8")
             else:
                 shutil.copyfile(item, dest)
         (stage / ".nojekyll").touch()
